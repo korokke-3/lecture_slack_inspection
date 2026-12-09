@@ -23,6 +23,16 @@ DECISION_WARN_THRESHOLD = 0.5
 
 TOP_K = 3
 
+# 経路B の出力形式のプロンプト。output_prompt（または環境変数 JUDGE_OUTPUT_PROMPT）で切り替える
+CHAT_OUTPUT_PROMPTS = {
+    # 結論を先に書く（OpenAI 版の経路B と同じ）
+    "default": "judge_decision_chat_output.txt",
+    # 日本語訳 → 行為 → 当てはまる方針の項目 → 理由 → 結論の順に書かせる（Bedrock 版の改善）
+    "reasoned": "judge_decision_reasoned_output.txt",
+}
+# 方式ごとの既定の出力形式（ここに無い方式は default）
+DEFAULT_OUTPUT_PROMPT_BY_MODE: dict[str, str] = {}
+
 _DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 _COMMON_DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "common", "data")
 
@@ -124,6 +134,7 @@ class ViolationDetector:
         judge_model: str,
         articles_path: Optional[str] = None,
         detection_mode: Optional[str] = None,
+        output_prompt: Optional[str] = None,
     ):
         self.client = openai_client
         self.judge_model = judge_model
@@ -152,6 +163,13 @@ class ViolationDetector:
             self.detection_mode = resolved_mode
         else:
             self.detection_mode = mode
+
+        op_raw = output_prompt if output_prompt is not None else os.environ.get("JUDGE_OUTPUT_PROMPT")
+        op = (op_raw or "").strip().lower() or DEFAULT_OUTPUT_PROMPT_BY_MODE.get(self.detection_mode, "default")
+        if op not in CHAT_OUTPUT_PROMPTS:
+            logger.warning("Unknown output prompt '%s', falling back to 'default'", op_raw)
+            op = "default"
+        self.output_prompt = op
 
         self.articles = _load_json_list(
             articles_path or os.path.join(_COMMON_DATA_DIR, "articles.json"),
@@ -453,7 +471,7 @@ class ViolationDetector:
             _DECISION_TEXT_PLACEHOLDER, text
         )
         part2 = _load_prompt("article_guide.txt")
-        part3 = _load_prompt("judge_decision_chat_output.txt")
+        part3 = _load_prompt(CHAT_OUTPUT_PROMPTS[self.output_prompt])
         prompt = part1 + part2 + part3
 
         article_ids = [a["id"] for a in articles]

@@ -18,12 +18,21 @@ providers:
     config:
       mode: bedrock
       model: us.amazon.nova-lite-v1:0
+      output_prompt: default   # ベースライン。結論を先に書く（OpenAI 版の経路B と同じ）
+      workers: 4
+  - id: file://provider.py
+    label: bedrock-nova-lite-reasoned
+    config:
+      mode: bedrock
+      model: us.amazon.nova-lite-v1:0
+      output_prompt: reasoned  # 改善案。日本語訳 → 行為 → 方針の項目 → 理由 → 結論の順
       workers: 4
   - id: file://provider.py
     label: bedrock-nova-micro
     config:
       mode: bedrock
       model: us.amazon.nova-micro-v1:0
+      output_prompt: default
       workers: 4
 
 # 投稿の本文をそのままプロバイダーに渡す
