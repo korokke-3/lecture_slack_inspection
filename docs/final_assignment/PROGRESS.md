@@ -32,7 +32,9 @@ AIエンジニアリング実践講座 2026 最終課題 PJT04「Slack監視App�
 
 ## 次にやること
 
-1. 講座の AWS 環境の認証情報を手元に設定し、Bedrock の Amazon Nova Micro と Lite を呼べるか確かめる。
+1. 講座の AWS 環境で、Bedrock の Amazon Nova Micro と Lite を呼べるか確かめる。
+   - 手元には SSO のプロファイル `lecture-practical-ai-engineering` が設定済みで、リージョンは us-east-1 である。
+   - ログインが切れていたら `aws sso login --profile lecture-practical-ai-engineering` を実行する。
 2. `ViolationDetector` に Bedrock の方式を足す。発注書の指示どおり、経路B（通常の呼び出しで警告の要否と条文の候補を出す方式）を参考にする。
 3. `evals/promptfoo/harness.py` と `promptfooconfig.yml` に Bedrock の方式を足し、少数の投稿で動作を確かめる。
 4. 全件を測り、Bedrock 版のベースラインとする。OpenAI 版の参考値と言語別に比べる。
