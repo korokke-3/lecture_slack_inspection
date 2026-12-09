@@ -1,11 +1,14 @@
 import base64
 import json
+import os
 from typing import Any, Callable
 
 from openai import OpenAI
+
 from slack_sdk import WebClient
 from slack_sdk.signature import SignatureVerifier
 
+from common.bedrock_client import BedrockChatClient
 from common.health import write_health
 from common.notion_client import NotionClient
 from common.observability import Timer, build_context, emit_metric, log_error, log_info
@@ -14,6 +17,7 @@ from .components.slack_event_parser import parse_slack_message_event
 from .services.config import load_config, load_signing_secret
 from .services.inspection_flow import handle_edited_message, handle_new_message
 from .services.moderation import run_moderation
+from .services.violation_detector import uses_bedrock
 from .services.models import ModerationResult
 
 SERVICE = "app_inspect"
@@ -64,7 +68,11 @@ def _build_moderation_executor(
             except Exception as e:
                 log_error(context, action="fetch_local_rules", error=e)
 
-            openai_client = OpenAI(api_key=cfg.openai_api_key)
+            # OPENAI_MODEL が Bedrock のモデル（例: us.amazon.nova-lite-v1:0）なら Bedrock で判定する
+            if uses_bedrock(cfg.openai_model):
+                openai_client = BedrockChatClient(region_name=os.environ.get("BEDROCK_REGION"))
+            else:
+                openai_client = OpenAI(api_key=cfg.openai_api_key)
             log_info(context, action="info_text", text=text[:20]) # 違反対象のメッセージ最初の20文字を記録
             
             result = run_moderation(

@@ -3,14 +3,18 @@
 CloudShell から `aws lambda invoke` で起動する。
 詳細: AIE09BOT_experiments/docs/batch_scan_plan.md
 """
+import os
 import time
 from typing import Any, Optional
 from slack_sdk import WebClient
 from openai import OpenAI
 
+from common.bedrock_client import BedrockChatClient
+
 from common.observability import build_context, log_info, log_error, emit_metric, Timer
 from common.notion_client import NotionClient
 from app_inspect.services.moderation import run_moderation
+from app_inspect.services.violation_detector import uses_bedrock
 from app_inspect.services.models import severity_rank, ModerationResult
 from .services.config import load_config
 from .services.scanner import iter_channel_messages
@@ -35,7 +39,12 @@ def lambda_handler(event: dict, context: Any) -> dict:
 
         cfg = load_config(team_id)
         slack = WebClient(token=cfg.slack_bot_token)
-        openai_client = None if cfg.use_mock_openai else OpenAI(api_key=cfg.openai_api_key)
+        if cfg.use_mock_openai:
+            openai_client = None
+        elif uses_bedrock(cfg.openai_model):
+            openai_client = BedrockChatClient(region_name=os.environ.get("BEDROCK_REGION"))
+        else:
+            openai_client = OpenAI(api_key=cfg.openai_api_key)
         notion = NotionClient(cfg.notion_api_key, cfg.notion_db_id, cfg.notion_articles_db_id) if not dry_run else None
 
         scanned = 0

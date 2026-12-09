@@ -109,6 +109,11 @@ def is_bedrock_model(model: Optional[str]) -> bool:
     return (model or "").strip().lower().startswith(_BEDROCK_MODEL_PREFIXES)
 
 
+def uses_bedrock(model: Optional[str]) -> bool:
+    """判定に Bedrock を使うか。モデルが Bedrock のものか、DETECTION_MODE が bedrock なら True"""
+    return is_bedrock_model(model) or (os.environ.get("DETECTION_MODE") or "").strip().lower() == "bedrock"
+
+
 def _render_template(template: str, **vars: str) -> str:
     """{{ var }} を最小実装で置換 (依存追加なし)"""
     out = template

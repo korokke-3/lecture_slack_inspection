@@ -161,3 +161,40 @@ def test_bedrock_mode_error_is_reported_as_llm_error(articles_file):
 
     assert result.is_violation is False
     assert result.reason.startswith("LLM判定エラー")
+
+
+# --- ハンドラーでのクライアントの選び方 ---
+
+@pytest.mark.parametrize(
+    "model, env_mode, expect_bedrock",
+    [
+        ("us.amazon.nova-lite-v1:0", None, True),
+        ("gpt-6-luna", "bedrock", True),
+        ("gpt-6-luna", None, False),
+    ],
+)
+def test_inspect_handler_picks_judge_client(mocker, monkeypatch, model, env_mode, expect_bedrock):
+    from app_inspect import handler
+
+    if env_mode:
+        monkeypatch.setenv("DETECTION_MODE", env_mode)
+    else:
+        monkeypatch.delenv("DETECTION_MODE", raising=False)
+    bedrock_cls = mocker.patch("app_inspect.handler.BedrockChatClient")
+    openai_cls = mocker.patch("app_inspect.handler.OpenAI")
+    run = mocker.patch("app_inspect.handler.run_moderation")
+    cfg = MagicMock(use_mock_openai=False, openai_model=model, openai_api_key="sk-test")
+    notion = MagicMock()
+    notion.query_workspace_page_id.return_value = None
+
+    mocker.patch("app_inspect.handler.log_info")
+    mocker.patch("app_inspect.handler.emit_metric")
+    handler._build_moderation_executor(MagicMock(), cfg, notion, "T1")("投稿")
+
+    used = run.call_args.args[0]
+    if expect_bedrock:
+        assert used is bedrock_cls.return_value
+        openai_cls.assert_not_called()
+    else:
+        assert used is openai_cls.return_value
+        bedrock_cls.assert_not_called()
