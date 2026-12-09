@@ -91,6 +91,14 @@ def _articles_text(articles: list) -> str:
     )
 
 
+_BEDROCK_MODEL_PREFIXES = ("amazon.", "us.amazon.", "apac.amazon.", "eu.amazon.", "global.amazon.")
+
+
+def is_bedrock_model(model: Optional[str]) -> bool:
+    """Bedrock のモデル ID（Amazon Nova など）か。推論プロファイルの接頭辞（us. など）付きも含める"""
+    return (model or "").strip().lower().startswith(_BEDROCK_MODEL_PREFIXES)
+
+
 def _render_template(template: str, **vars: str) -> str:
     """{{ var }} を最小実装で置換 (依存追加なし)"""
     out = template
@@ -124,7 +132,7 @@ class ViolationDetector:
         mode = mode_raw.strip().lower() if mode_raw else ""
         if not mode:
             mode = "auto"
-        elif mode not in ("auto", "llm_score", "decisions", "luna"):
+        elif mode not in ("auto", "llm_score", "decisions", "luna", "bedrock"):
             logger.warning("Unknown detection mode '%s', falling back to 'auto'", mode_raw)
             mode = "auto"
 
@@ -132,6 +140,8 @@ class ViolationDetector:
             judge_model_norm = (self.judge_model or "").strip().lower()
             if judge_model_norm.startswith("gpt-4o-mini"):
                 resolved_mode = "llm_score"
+            elif is_bedrock_model(judge_model_norm):
+                resolved_mode = "bedrock"
             else:
                 resolved_mode = "decisions"
             logger.info(
@@ -181,6 +191,10 @@ class ViolationDetector:
         elif self.detection_mode == "luna":
             result = self._judge_by_chat_pipeline(text, articles)
             method = "Luna"
+        elif self.detection_mode == "bedrock":
+            # 経路B と同じ処理を、Bedrock のクライアント（common/bedrock_client.py）で動かす
+            result = self._judge_by_chat_pipeline(text, articles)
+            method = "Bedrock"
         else:
             result = self._judge_by_llm(text, articles)
             method = "LLM"
