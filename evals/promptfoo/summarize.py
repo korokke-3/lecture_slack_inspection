@@ -80,8 +80,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("results", nargs="+", type=Path)
     ap.add_argument("--csv", type=Path, help="言語別の表を CSV にも書く")
+    ap.add_argument("--only", type=Path,
+                    help="この CSV（split_dataset.py の dev.csv・test.csv など）にある id の投稿だけを集計する")
     a = ap.parse_args()
     runs = load_runs(a.results)
+    if a.only:
+        import csv as _csv
+        with open(a.only, encoding="utf-8", newline="") as f:
+            keep = {r["id"] for r in _csv.DictReader(f)}
+        runs = [{k: v for k, v in run.items() if k in keep} for run in runs]
     first = runs[0]
     st = confusion(first)
 
